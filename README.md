@@ -24,7 +24,7 @@ conda activate rag
 pip install -r requirements.txt
 
 # Set up the database (one-time setup)
-python populate_database.py
+python populate_database.py (python populate_database.py is only needed if you want to rebuild the database. If pulled from GitHub, the chroma folder is already populated with science data from the data folder and contains 537 documents ready for use)
 
 # Start the application
 python app_new.py
