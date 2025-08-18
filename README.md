@@ -34,7 +34,7 @@ python app_new.py
 1. Open browser: `http://localhost:5000`
 2. Select chapters and question counts
 3. Click "Generate Question Paper"
-4. Wait 2-3 seconds per question
+4. Wait 3-4 seconds per question
 5. Download the generated HTML paper
 
 ### 5️⃣ **Testing** (Optional)
@@ -54,7 +54,7 @@ python test_chunk_diversity.py
 
 **Problem: "Slow generation"**
 - Normal: ~2-3 seconds per question
-- If >10 seconds: Check Ollama performance
+- If >10 seconds: Check Ollama performance (depends on GPU)
 
 **Problem: "Empty database"**
 - Solution: Run `python populate_database.py` first
@@ -68,8 +68,6 @@ python test_chunk_diversity.py
 - `populate_database.py` - Database setup utility
 - `blueprint.json` - Question paper template
 - `requirements.txt` - Python dependencies
-- `verify_setup.py` - Dependency verification script
-- `test_chunk_diversity.py` - Testing utility
 - `data/` - CBSE textbook PDFs (13 files, all chapters mapped)
 - `chroma/` - Vector database (created after populate_database.py)
 - `templates/` - Web interface (index_new.html)
@@ -83,7 +81,7 @@ python -c "import paper_generator, langchain, flask; print('✅ All dependencies
 
 ### 🎯 **Expected Performance**
 - **Speed**: 2-3 seconds per question
-- **Quality**: 95%+ curriculum-appropriate questions
+- **Quality**: 90%+ curriculum-appropriate questions
 - **No duplicates**: Advanced similarity detection
 - **Topics**: Covers all CBSE Class 10 Science chapters
 
