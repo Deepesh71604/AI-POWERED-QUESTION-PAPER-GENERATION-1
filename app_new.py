@@ -73,7 +73,16 @@ def generate_questions():
             generation_progress[job_id]["status"] = "generating"
             
             # Run the generation with appropriate timeout for mistral
-            result = subprocess.run(cmd, capture_output=True, text=True, timeout=600)  # 10 minutes
+            # result = subprocess.run(cmd, capture_output=True, text=True, timeout=600)  # 10 minutes
+            # Inside app.py
+
+            # Change the timeout value here
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=1800) # 30 minutes
+            print("\n🔥 Subprocess STDOUT:")
+            print(result.stdout)
+
+            print("\n💥 Subprocess STDERR:")
+            print(result.stderr)
             
             # Clean up temp blueprint
             if os.path.exists(blueprint_path):

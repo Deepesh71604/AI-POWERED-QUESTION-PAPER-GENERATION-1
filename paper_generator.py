@@ -1,3 +1,8 @@
+# At the top of paper_generator.py
+import torch
+from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
+from peft import PeftModel
+# ... (keep all other existing imports like argparse, json, etc.)
 import json
 import argparse
 import random
@@ -178,6 +183,57 @@ Format as:
 """
     ),
 }
+
+
+# +++ ADD THIS ENTIRE NEW FUNCTION INTO paper_generator.py +++
+def load_my_finetuned_model():
+    """
+    Loads the base Mistral-7B model and applies your fine-tuned LoRA adapter.
+    This function replaces the need for Ollama.
+    """
+    # 1. DEFINE MODEL AND ADAPTER PATHS
+    base_model_name = "mistralai/Mistral-7B-v0.1"
+    
+    # !!! IMPORTANT: VERIFY THIS PATH! It should point to the folder with adapter_model.safetensors !!!
+    # adapter_path = "/content/drive/MyDrive/my-finetuned-science-model" 
+    # This path points to the FOLDER and uses forward slashes, which is correct
+    adapter_path = "C:/Users/deepe/OneDrive/Desktop/AI-powered-question-paper-/my-finetuned-science-model"
+    # 2. CONFIGURE 4-BIT QUANTIZATION FOR EFFICIENCY
+    quantization_config = BitsAndBytesConfig(
+        load_in_4bit=True,
+        bnb_4bit_quant_type="nf4",
+        bnb_4bit_compute_dtype=torch.bfloat16,
+        bnb_4bit_use_double_quant=True,
+    )
+
+    # 3. LOAD THE BASE MODEL
+    print("Loading base model: Mistral-7B...")
+    model = AutoModelForCausalLM.from_pretrained(
+        base_model_name,
+        quantization_config=quantization_config,
+        device_map="cpu" # Automatically uses GPU if available
+    )
+
+    # 4. LOAD THE TOKENIZER
+    tokenizer = AutoTokenizer.from_pretrained(base_model_name)
+    tokenizer.pad_token = tokenizer.eos_token
+    tokenizer.padding_side = "right"
+
+    # 5. LOAD AND MERGE YOUR FINE-TUNED ADAPTER
+    print(f"Loading LoRA adapter from: {adapter_path}...")
+    model = PeftModel.from_pretrained(model, adapter_path)
+    
+    print("Merging adapter weights into the base model for faster inference...")
+    model = model.merge_and_unload()
+    
+    print("✅ Custom fine-tuned model is fully loaded and ready!")
+    return model, tokenizer
+
+# ... (the rest of your file continues here)
+
+
+
+
 
 
 def load_blueprint(path: str = DEFAULT_BLUEPRINT) -> dict:
@@ -489,8 +545,8 @@ def retrieve_enhanced_context(db: Chroma, query: str, k: int, unit: Optional[str
         return "", []
 
 
-def generate_question_with_validation(model: Ollama, section_type: str, context: str, 
-                                    task: str, marks: int, max_attempts: int = 5) -> Optional[str]:
+def generate_question_with_validation(model, tokenizer, section_type: str, context: str, 
+                                      task: str, marks: int, max_attempts: int = 5) -> Optional[str]:
     """Generate question with quality validation"""
     
     if not context or len(context.strip()) < 50:
@@ -517,8 +573,12 @@ def generate_question_with_validation(model: Ollama, section_type: str, context:
                 prompt = template.format(context=context, task=task, marks=marks)
                 print(f"DEBUG: New prompt length: {len(prompt)} chars")
             
-            response = model.invoke(prompt)
-            
+            # response = model.invoke(prompt)
+            # +++ ADD THIS CODE BLOCK INSTEAD +++
+            inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
+            outputs = model.generate(**inputs, max_new_tokens=300, temperature=0.7, do_sample=True)
+            response = tokenizer.decode(outputs[0], skip_special_tokens=True)
+                        
             if response:
                 # Clean up the response
                 cleaned_response = clean_question_output(response, section_type)
@@ -536,7 +596,11 @@ def generate_question_with_validation(model: Ollama, section_type: str, context:
                                 "Using ONLY the same textbook context below, expand or add missing options so that there are exactly 4 options labeled A), B), C), D). "
                                 "Do not indicate which option is correct, do not add explanations.\n\nCONTEXT:\n" + context + "\n\nMCQ:\n" + cleaned_response
                             )
-                            repair_resp = model.invoke(repair_prompt)
+                            # repair_resp = model.invoke(repair_prompt)
+                            # +++ ADD THIS CODE BLOCK INSTEAD +++
+                            repair_inputs = tokenizer(repair_prompt, return_tensors="pt").to(model.device)
+                            repair_outputs = model.generate(**repair_inputs, max_new_tokens=300, temperature=0.7, do_sample=True)
+                            repair_resp = tokenizer.decode(repair_outputs[0], skip_special_tokens=True)
                             if repair_resp:
                                 cleaned_repair = clean_question_output(repair_resp, 'objective')
                                 # Recount options (fixed pattern)
@@ -582,7 +646,11 @@ def assemble_paper_enhanced(db: Chroma, blueprint: dict, units: Optional[List[st
     if seed is not None:
         random.seed(seed)
 
-    model = Ollama(model=model_name, temperature=0.3, timeout=45)  # Added timeout to prevent hanging
+    
+    # model = Ollama(model=model_name, temperature=0.3, timeout=45)  # Added timeout to prevent hanging
+    # +++ ADD THESE LINES INSTEAD +++
+    print(f"Loading custom fine-tuned model...")
+    model, tokenizer = load_my_finetuned_model()
     paper_lines = []
     answer_key = []
     question_counter = 1
@@ -661,7 +729,7 @@ def assemble_paper_enhanced(db: Chroma, blueprint: dict, units: Optional[List[st
 
             # Generate with validation
             response = generate_question_with_validation(
-                model, stype, context, task_text, marks
+                model, stype, tokenizer, context, task_text, marks
             )
 
             if not response:
